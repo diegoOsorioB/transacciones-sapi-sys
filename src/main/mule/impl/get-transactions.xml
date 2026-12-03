@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:db="http://www.mulesoft.org/schema/mule/db"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<flow name="get-transactionsFlow" doc:id="3f8a0081-f511-4378-8ebb-303985630508" >
+		<ee:transform doc:name="Transform Message" doc:id="967198b8-1cd7-45c6-98e1-0bb1de49e6ba" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+			<ee:set-variable variableName="filtros"><![CDATA[%dw 2.0
+output application/json
+
+var fecha = attributes.queryParams.fecha as Date
+
+var inicioLocal = ((fecha as String) ++ "T00:00:00")
+    as LocalDateTime
+    >> "America/Mexico_City"
+
+var finLocal = (((fecha + |P1D|) as String) ++ "T00:00:00")
+    as LocalDateTime
+    >> "America/Mexico_City"
+
+---
+{
+    proveedor: upper(attributes.queryParams.proveedor),
+    fechaInicioUtc: inicioLocal >> "UTC",
+    fechaFinUtc: finLocal >> "UTC",
+
+    page: (attributes.queryParams.page default "1") as Number,
+    pageSize: (attributes.queryParams.pageSize default "100") as Number,
+
+    offset: (
+        ((attributes.queryParams.page default "1") as Number) - 1
+    ) * ((attributes.queryParams.pageSize default "100") as Number)
+}]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<db:select doc:name="Select" doc:id="10be2d21-1e4b-47bc-a428-b78e7211f5cf" config-ref="Database_Config">
+			<db:sql ><![CDATA[SELECT COUNT(*) AS total
+FROM transaccion_recarga tr
+INNER JOIN proveedor p
+    ON p.id_proveedor = tr.id_proveedor
+WHERE p.codigo = :proveedor
+  AND tr.fecha_hora_utc >= :fechaInicioUtc
+  AND tr.fecha_hora_utc < :fechaFinUtc]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+    proveedor: vars.filtros.proveedor,
+    fechaInicioUtc: vars.filtros.fechaInicioUtc as LocalDateTime,
+    fechaFinUtc: vars.filtros.fechaFinUtc as LocalDateTime
+        }]]]></db:input-parameters>
+		</db:select>
+		<set-variable value="#[payload[0].total as Number]" doc:name="Set Variable" doc:id="1b1adaab-69fd-4165-a687-70c769d60fdc" variableName="total"/>
+		<db:select doc:name="Select" doc:id="92b6e1fe-71c3-4da8-9399-3d62dc9bce78" config-ref="Database_Config">
+			<db:sql ><![CDATA[SELECT
+    tr.id_transaccion,
+    p.codigo AS proveedor,
+    tr.msisdn,
+    tr.monto,
+    tr.moneda,
+    tr.fecha_hora_utc,
+    tr.estatus,
+    tr.autorizacion,
+    tr.sku,
+    tr.punto_venta
+FROM transaccion_recarga tr
+INNER JOIN proveedor p
+    ON p.id_proveedor = tr.id_proveedor
+WHERE p.codigo = :proveedor
+  AND tr.fecha_hora_utc >= :fechaInicioUtc
+  AND tr.fecha_hora_utc < :fechaFinUtc
+ORDER BY tr.fecha_hora_utc ASC, tr.id_transaccion ASC
+LIMIT :pageSize OFFSET :offset]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+       proveedor: vars.filtros.proveedor,
+    fechaInicioUtc: vars.filtros.fechaInicioUtc as LocalDateTime,
+    fechaFinUtc: vars.filtros.fechaFinUtc as LocalDateTime,
+    pageSize: vars.filtros.pageSize,
+    offset: vars.filtros.offset
+}]]]></db:input-parameters>
+		</db:select>
+		<ee:transform doc:name="Transform Message" doc:id="4fc3a155-2068-4174-837e-6796ff6356f2" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+
+---
+{
+    data: payload map (t) -> {
+        idTransaccion: t.id_transaccion as String,
+        proveedor: t.proveedor,
+        msisdn: t.msisdn,
+        monto: t.monto,
+        moneda: t.moneda,
+        fechaHora: t.fecha_hora_utc as DateTime {
+            timezone: "UTC"
+        },
+        estatus: t.estatus,
+        autorizacion: t.autorizacion default "",
+        sku: t.sku,
+        puntoVenta: t.punto_venta
+    },
+    pagination: {
+        page: vars.filtros.page,
+        pageSize: vars.filtros.pageSize,
+        total: vars.total,
+        totalPages: if (vars.total == 0)
+            0
+        else
+            ceil(vars.total / vars.filtros.pageSize)
+    }
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Logger" doc:id="0bb6d537-b850-44e3-a42c-e039d47342b6" message="#[payload]"/>
+	</flow>
+</mule>
