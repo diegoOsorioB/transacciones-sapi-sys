@@ -3,7 +3,7 @@
     <http:listener-config name="transacciones-sapi-sys-httpListenerConfig">
         <http:listener-connection host="0.0.0.0" port="8081" />
     </http:listener-config>
-    <apikit:config name="transacciones-sapi-sys-config" api="resource::90c8eca4-dc2e-45fe-870f-ae4f967242a8:transacciones-sapi-sys:1.0.0:raml:zip:transacciones-sapi-sys.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    <apikit:config name="transacciones-sapi-sys-config" api="resource::90c8eca4-dc2e-45fe-870f-ae4f967242a8:transacciones-sapi-sys:1.0.1:raml:zip:transacciones-sapi-sys.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
     <flow name="transacciones-sapi-sys-main">
         <http:listener config-ref="transacciones-sapi-sys-httpListenerConfig" path="/api/*">
             <http:response statusCode="#[vars.httpStatus default 200]">
@@ -125,6 +125,6 @@ output application/json
     </flow>
     <flow name="get:\transacciones:transacciones-sapi-sys-config">
         <logger level="INFO" message="get:\transacciones:transacciones-sapi-sys-config" />
-		<flow-ref doc:name="Flow Reference" doc:id="b8979217-b8a8-43fc-be2b-ebc22c86b757" name="get-transactionsFlow"/>
+        <flow-ref doc:name="Flow Reference" doc:id="b8979217-b8a8-43fc-be2b-ebc22c86b757" name="get-transactionsFlow" />
     </flow>
 </mule>

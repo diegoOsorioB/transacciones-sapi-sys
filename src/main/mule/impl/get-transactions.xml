@@ -9,6 +9,7 @@
 http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
 http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
 	<flow name="get-transactionsFlow" doc:id="3f8a0081-f511-4378-8ebb-303985630508" >
+		<set-variable value="#[attributes.headers.'x-correlation-id' default correlationId]" doc:name="correlationIdTrace" doc:id="add8fd90-167d-427b-b0cd-7d888e2e1983" variableName="correlationIdTrace"/>
 		<ee:transform doc:name="Transform Message" doc:id="967198b8-1cd7-45c6-98e1-0bb1de49e6ba" >
 			<ee:message >
 			</ee:message>
@@ -18,17 +19,17 @@ output application/json
 
 var fecha = attributes.queryParams.fecha as Date
 
-var inicioLocal =
-    ((fecha as String) ++ "T00:00:00-06:00") as DateTime
+var inicioLocal = fecha ++ |-06:00|
+var finLocal = (fecha + |P1D|) ++ |-06:00|
 
-var finLocal =
-    (((fecha + |P1D|) as String) ++ "T00:00:00-06:00") as DateTime
+var inicioUtc = inicioLocal >> "UTC"
+var finUtc = finLocal >> "UTC"
 
 ---
 {
     proveedor: upper(attributes.queryParams.proveedor),
-    fechaInicioUtc: inicioLocal >> "UTC",
-    fechaFinUtc: finLocal >> "UTC",
+    fechaInicioUtc: inicioUtc,
+    fechaFinUtc: finUtc,
     page: (attributes.queryParams.page default "1") as Number,
     pageSize: (attributes.queryParams.pageSize default "100") as Number,
     offset: (
@@ -37,7 +38,7 @@ var finLocal =
 }]]></ee:set-variable>
 			</ee:variables>
 		</ee:transform>
-		<logger level="INFO" doc:name="Logger" doc:id="70eec8ed-a58a-4c00-af47-8ae7d381cc78" message="#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;    fechaSolicitada: attributes.queryParams.fecha,&#10;    proveedor: vars.filtros.proveedor,&#10;    fechaInicioUtc: vars.filtros.fechaInicioUtc,&#10;    fechaFinUtc: vars.filtros.fechaFinUtc,&#10;    page: vars.filtros.page,&#10;    pageSize: vars.filtros.pageSize,&#10;    offset: vars.filtros.offset&#10;}]"/>
+		<logger level="INFO" doc:name="Logger" doc:id="70eec8ed-a58a-4c00-af47-8ae7d381cc78" message="#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;    fechaSolicitada: attributes.queryParams.fecha,&#10;    proveedor: vars.filtros.proveedor,&#10;    fechaInicioUtc: vars.filtros.fechaInicioUtc,&#10;    fechaFinUtc: vars.filtros.fechaFinUtc,&#10;    page: vars.filtros.page,&#10;    pageSize: vars.filtros.pageSize,&#10;    offset: vars.filtros.offset,&#10;    correlationId: vars.correlationIdTrace&#10;}]"/>
 		<db:select doc:name="Select" doc:id="10be2d21-1e4b-47bc-a428-b78e7211f5cf" config-ref="Database_Config">
 			<db:sql ><![CDATA[SELECT COUNT(*) AS total
 FROM transaccion_recarga tr
@@ -114,6 +115,6 @@ output application/json
 }]]></ee:set-payload>
 			</ee:message>
 		</ee:transform>
-		<logger level="INFO" doc:name="Logger" doc:id="0bb6d537-b850-44e3-a42c-e039d47342b6" message="#[payload]"/>
+		<logger level="INFO" doc:name="Logger" doc:id="0bb6d537-b850-44e3-a42c-e039d47342b6" message="#[output application/json&#10;---&#10;{&#10;    event: 'CONSULTA_TRANSACCIONES_COMPLETADA',&#10;    correlationId: vars.correlationIdTrace,&#10;    proveedor: vars.filtros.proveedor,&#10;    page: vars.filtros.page,&#10;    pageSize: vars.filtros.pageSize,&#10;    total: vars.total,&#10;    registrosDevueltos: sizeOf(payload.data default []),&#10;    totalPages: payload.pagination.totalPages default 0&#10;}]"/>
 	</flow>
 </mule>

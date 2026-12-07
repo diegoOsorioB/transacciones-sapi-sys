@@ -1,0 +1,6 @@
+mysql:
+  host: "localhost"
+  port: "3306"
+  user: "![npU6lW01Xl1rB0KxmdXG/A==]"
+  password: "![Df3UbtwdMV1VEP9K/1dJBw==]"
+  database: "recargas"

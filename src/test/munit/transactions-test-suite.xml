@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<mule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+      xmlns:db="http://www.mulesoft.org/schema/mule/db"
+      xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+        http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+        http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd">
+
+    <munit:config name="transactions-test-suite.xml"/>
+
+    <munit:test name="get-transactions-flow-happy-path-test"
+                description="Valida la consulta de transacciones con resultados">
+
+        <munit:execution>
+
+            <munit:set-event>
+                <munit:attributes value="#[{
+                    queryParams: {
+                        proveedor: 'ALTAN',
+                        fecha: '2026-11-29',
+                        page: '1',
+                        pageSize: '100'
+                    }
+                }]"/>
+            </munit:set-event>
+
+            <munit-tools:mock-when processor="db:select">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute
+                        attributeName="doc:id"
+                        whereValue="#['10be2d21-1e4b-47bc-a428-b78e7211f5cf']"/>
+                </munit-tools:with-attributes>
+
+                <munit-tools:then-return>
+                    <munit-tools:payload
+                        value="#[[{total: 2}]]"
+                        mediaType="application/java"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <munit-tools:mock-when processor="db:select">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute
+                        attributeName="doc:id"
+                        whereValue="#['92b6e1fe-71c3-4da8-9399-3d62dc9bce78']"/>
+                </munit-tools:with-attributes>
+
+                <munit-tools:then-return>
+                    <munit-tools:payload
+                        value="#[[
+                            {
+                                id_transaccion: 'TRX-001',
+                                proveedor: 'ALTAN',
+                                msisdn: '5512345678',
+                                monto: 100.00,
+                                moneda: 'MXN',
+                                fecha_hora_utc: '2026-11-29T16:30:00Z',
+                                estatus: 'EXITOSA',
+                                autorizacion: 'AUT123456',
+                                sku: 'REC100',
+                                punto_venta: 'TIENDA001'
+                            },
+                            {
+                                id_transaccion: 'TRX-002',
+                                proveedor: 'ALTAN',
+                                msisdn: '5512345679',
+                                monto: 50.00,
+                                moneda: 'MXN',
+                                fecha_hora_utc: '2026-11-29T17:30:00Z',
+                                estatus: 'FALLIDA',
+                                autorizacion: null,
+                                sku: 'REC200',
+                                punto_venta: 'TIENDA002'
+                            }
+                        ]]"
+                        mediaType="application/java"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="get:\transacciones:transacciones-sapi-sys-config"/>
+
+        </munit:execution>
+
+        <munit:validation>
+
+            <munit-tools:assert-that
+                expression="#[payload.pagination.total]"
+                is="#[MunitTools::equalTo(2)]"
+                message="El total debe ser 2"/>
+
+            <munit-tools:assert-that
+                expression="#[payload.pagination.totalPages]"
+                is="#[MunitTools::equalTo(1)]"
+                message="Debe existir una página"/>
+
+            <munit-tools:assert-that
+                expression="#[sizeOf(payload.data)]"
+                is="#[MunitTools::equalTo(2)]"
+                message="Deben existir dos transacciones"/>
+
+            <munit-tools:assert-that
+                expression="#[payload.data[1].autorizacion]"
+                is="#[MunitTools::equalTo('')]"
+                message="La autorización nula debe convertirse en cadena vacía"/>
+
+        </munit:validation>
+
+    </munit:test>
+
+    <munit:test name="get-transactions-flow-empty-test"
+                description="Valida la consulta cuando no existen transacciones">
+
+        <munit:execution>
+
+            <munit:set-event>
+                <munit:attributes value="#[{
+                    queryParams: {
+                        proveedor: 'ALTAN',
+                        fecha: '2026-11-29',
+                        page: '1',
+                        pageSize: '100'
+                    }
+                }]"/>
+            </munit:set-event>
+            <munit-tools:mock-when processor="db:select">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute
+                        attributeName="doc:id"
+                        whereValue="#['10be2d21-1e4b-47bc-a428-b78e7211f5cf']"/>
+                </munit-tools:with-attributes>
+
+                <munit-tools:then-return>
+                    <munit-tools:payload
+                        value="#[[{total: 0}]]"
+                        mediaType="application/java"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <munit-tools:mock-when processor="db:select">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute
+                        attributeName="doc:id"
+                        whereValue="#['92b6e1fe-71c3-4da8-9399-3d62dc9bce78']"/>
+                </munit-tools:with-attributes>
+
+                <munit-tools:then-return>
+                    <munit-tools:payload
+                        value="#[[]]"
+                        mediaType="application/java"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="get-transactionsFlow"/>
+
+        </munit:execution>
+
+        <munit:validation>
+
+            <munit-tools:assert-that
+                expression="#[payload.pagination.total]"
+                is="#[MunitTools::equalTo(0)]"
+                message="El total debe ser cero"/>
+
+            <munit-tools:assert-that
+                expression="#[payload.pagination.totalPages]"
+                is="#[MunitTools::equalTo(0)]"
+                message="El total de páginas debe ser cero"/>
+
+            <munit-tools:assert-that
+                expression="#[sizeOf(payload.data)]"
+                is="#[MunitTools::equalTo(0)]"
+                message="La lista de transacciones debe estar vacía"/>
+
+        </munit:validation>
+
+    </munit:test>
+
+    <munit:test name="console-not-found-test"
+                description="Valida el manejo de rutas inexistentes en APIkit Console"
+                expectedErrorType="APIKIT:NOT_FOUND">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:console">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:NOT_FOUND"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-console"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+    <munit:test name="main-bad-request-test"
+                description="Valida el manejo de APIKIT BAD REQUEST"
+                expectedErrorType="APIKIT:BAD_REQUEST">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:router">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:BAD_REQUEST"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-main"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+    <munit:test name="main-not-found-test"
+                description="Valida el manejo de APIKIT NOT FOUND"
+                expectedErrorType="APIKIT:NOT_FOUND">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:router">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:NOT_FOUND"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-main"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+    <munit:test name="main-method-not-allowed-test"
+                description="Valida el manejo de APIKIT METHOD NOT ALLOWED"
+                expectedErrorType="APIKIT:METHOD_NOT_ALLOWED">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:router">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:METHOD_NOT_ALLOWED"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-main"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+    <munit:test name="main-not-acceptable-test"
+                description="Valida el manejo de APIKIT NOT ACCEPTABLE"
+                expectedErrorType="APIKIT:NOT_ACCEPTABLE">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:router">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:NOT_ACCEPTABLE"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-main"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+    <munit:test name="main-unsupported-media-type-test"
+                description="Valida el manejo de APIKIT UNSUPPORTED MEDIA TYPE"
+                expectedErrorType="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:router">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:UNSUPPORTED_MEDIA_TYPE"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-main"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+    <munit:test name="main-not-implemented-test"
+                description="Valida el manejo de APIKIT NOT IMPLEMENTED"
+                expectedErrorType="APIKIT:NOT_IMPLEMENTED">
+
+        <munit:execution>
+
+            <munit-tools:mock-when processor="apikit:router">
+                <munit-tools:then-return>
+                    <munit-tools:error typeId="APIKIT:NOT_IMPLEMENTED"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+
+            <flow-ref name="transacciones-sapi-sys-main"/>
+
+        </munit:execution>
+
+    </munit:test>
+
+</mule>
