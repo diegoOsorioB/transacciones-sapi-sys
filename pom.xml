@@ -124,7 +124,7 @@
 		<dependency>
 			<groupId>90c8eca4-dc2e-45fe-870f-ae4f967242a8</groupId>
 			<artifactId>transacciones-sapi-sys</artifactId>
-			<version>1.0.1</version>
+			<version>1.0.4</version>
 			<classifier>raml</classifier>
 			<type>zip</type>
 		</dependency>

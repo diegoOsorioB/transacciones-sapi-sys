@@ -1,0 +1,11 @@
+api:
+  id: "21349866"
+  
+mysql:
+  host: "localhost"
+  port: "3306"
+  database: "recargas"
+  
+http:
+  host: "0.0.0.0"
+  port: "8081"
