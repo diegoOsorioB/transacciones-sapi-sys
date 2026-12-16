@@ -79,7 +79,7 @@ El filtro representa el día calendario solicitado en `America/Mexico_City` y lo
 Desde la raíz del proyecto:
 
 ```bash
-mvn clean test
+mvn clean test "-Dmule.env=local" "-Dmule.key={key}"
 ```
 
 Revisar el resultado de MUnit y el reporte de cobertura. Si falla la conexión DB, verificar host, puerto, nombre de base, usuario, contraseña y permisos.
